@@ -312,13 +312,10 @@ int luaD_reallocstack (lua_State *L, int newsize, int raiseerror) {
   int i;
   StkId newstack;
   StkId oldstack = L->stack.p;
-  lu_byte oldgcstop = G(L)->gcstopem;
   lua_assert(newsize <= MAXSTACK || newsize == ERRORSTACKSIZE);
   relstack(L);  /* change pointers to offsets */
-  G(L)->gcstopem = 1;  /* stop emergency collection */
-  newstack = luaM_reallocvector(L, oldstack, oldsize + EXTRA_STACK,
-                                   newsize + EXTRA_STACK, StackValue);
-  G(L)->gcstopem = oldgcstop;  /* restore emergency collection */
+  newstack = luaM_reallocvectorNE(L, oldstack, oldsize + EXTRA_STACK,
+                                     newsize + EXTRA_STACK, StackValue);
   if (l_unlikely(newstack == NULL)) {  /* reallocation failed? */
     correctstack(L, oldstack);  /* change offsets back to pointers */
     if (raiseerror)

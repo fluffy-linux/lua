@@ -74,6 +74,10 @@
    (cast(t *, luaM_realloc_(L, v, cast_sizet(oldn) * sizeof(t), \
                                   cast_sizet(n) * sizeof(t))))
 
+#define luaM_reallocvectorNE(L, v,oldn,n,t) \
+   (cast(t *, luaM_reallocNE_(L, v, cast_sizet(oldn) * sizeof(t), \
+                                    cast_sizet(n) * sizeof(t))))
+
 #define luaM_shrinkvector(L,v,size,fs,t) \
    ((v)=cast(t *, luaM_shrinkvector_(L, v, &(size), fs, sizeof(t))))
 
@@ -82,6 +86,8 @@ LUAI_FUNC l_noret luaM_toobig (lua_State *L);
 /* not to be called directly */
 LUAI_FUNC void *luaM_realloc_ (lua_State *L, void *block, size_t oldsize,
                                                           size_t size);
+LUAI_FUNC void *luaM_reallocNE_ (lua_State *L, void *block, size_t oldsize,
+                                                            size_t size);
 LUAI_FUNC void *luaM_saferealloc_ (lua_State *L, void *block, size_t oldsize,
                                                               size_t size);
 LUAI_FUNC void luaM_free_ (lua_State *L, void *block, size_t osize);

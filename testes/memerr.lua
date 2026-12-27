@@ -411,6 +411,22 @@ do
   pcall(table.create, 477218588)
 end
 
+
+do
+  print("testing emergency collection while shrinking string table")
+  collectgarbage("generational")
+  collectgarbage("stop")
+  local A = {}
+  for i = 1, 100 do A[i] = "a" .. i end
+  collectgarbage(); collectgarbage()   -- strings in A are now old
+  A = nil
+  for i = 1, 6000 do local x = "b" .. i end   -- create garbage strings
+  T.alloccount(0)                      -- allocations now fail
+  collectgarbage("step")               -- would crash here
+  T.alloccount()
+  collectgarbage("restart")
+end
+
 print "Ok"
 
 

@@ -188,6 +188,21 @@ void *luaM_realloc_ (lua_State *L, void *block, size_t osize, size_t nsize) {
 }
 
 
+/*
+** Generic allocation routine with no emergency collection. (When
+** reallocating a global structure, an emergency collection could find
+** the structure in an inconsistent state.)
+*/
+void *luaM_reallocNE_ (lua_State *L, void *block, size_t osize, size_t nsize) {
+  void *newblock;
+  lu_byte oldgcstop = G(L)->gcstopem;
+  G(L)->gcstopem = 1;  /* stop emergency collection */
+  newblock = luaM_realloc_(L, block, osize, nsize);
+  G(L)->gcstopem = oldgcstop;  /* restore emergency collection */
+  return newblock;
+}
+
+
 void *luaM_saferealloc_ (lua_State *L, void *block, size_t osize,
                                                     size_t nsize) {
   void *newblock = luaM_realloc_(L, block, osize, nsize);
