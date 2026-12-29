@@ -5513,7 +5513,7 @@ const void luaL_addgsub (luaL_Buffer *B, const char *s,
 @apii{?,?,m}
 
 Adds a copy of the string @id{s} to the buffer @id{B} @seeC{luaL_Buffer},
-replacing any occurrence of the string @id{p}
+replacing all occurrences of the non-empty string @id{p}
 with the string @id{r}.
 
 }
@@ -5938,7 +5938,7 @@ const char *luaL_gsub (lua_State *L,
 @apii{0,1,m}
 
 Creates a copy of string @id{s},
-replacing any occurrence of the string @id{p}
+replacing all occurrences of the non-empty string @id{p}
 with the string @id{r}.
 Pushes the resulting string on the stack and returns it.
 
