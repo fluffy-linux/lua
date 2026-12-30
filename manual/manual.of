@@ -1104,8 +1104,8 @@ carriage return, horizontal tab, and vertical tab.
 
 @def{Names}
 (also called @def{identifiers})
-in Lua can be any string of Latin letters,
-Arabic-Indic digits, and underscores,
+in Lua can be any string of Basic Latin letters,
+ASCII digits, and underscores,
 not beginning with a digit and
 not being a reserved word.
 Identifiers are used to name variables, table fields, and labels.
@@ -4845,7 +4845,7 @@ and
 @apii{0,0,-}
 
 Returns the name of the type encoded by the value @id{tp},
-which must be one the values returned by @Lid{lua_type}.
+which should be one of the values returned by @Lid{lua_type}.
 
 }
 
