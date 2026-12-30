@@ -22,7 +22,6 @@
 #include "lstate.h"
 
 
-
 /*
 ** About the realloc function:
 ** void *frealloc (void *ud, void *ptr, size_t osize, size_t nsize);
@@ -47,14 +46,18 @@
 #define callfrealloc(g,block,os,ns)    ((*g->frealloc)(g->ud, block, os, ns))
 
 
+/* Assert that block is NULL if and only if its size is zero */
+#define checkNullBlock(block, size)  \
+	lua_assert((size == 0) == (block == NULL))
+
+
 /*
 ** When an allocation fails, it will try again after an emergency
 ** collection, except when it cannot run a collection.  The GC should
 ** not be called while the state is not fully built, as the collector
-** is not yet fully initialized. Also, it should not be called when
-** 'gcstopem' is true.
+** is not yet fully initialized.
 */
-#define cantryagain(g)	(completestate(g) && !g->gcstopem)
+#define cantryagain(g)	(completestate(g))
 
 
 
@@ -148,7 +151,7 @@ l_noret luaM_toobig (lua_State *L) {
 */
 void luaM_free_ (lua_State *L, void *block, size_t osize) {
   global_State *g = G(L);
-  lua_assert((osize == 0) == (block == NULL));
+  checkNullBlock(block, osize);
   callfrealloc(g, block, osize, 0);
   g->GCdebt += cast(l_mem, osize);
 }
@@ -175,14 +178,14 @@ static void *tryagain (lua_State *L, void *block,
 void *luaM_realloc_ (lua_State *L, void *block, size_t osize, size_t nsize) {
   void *newblock;
   global_State *g = G(L);
-  lua_assert((osize == 0) == (block == NULL));
+  checkNullBlock(block, osize);
   newblock = firsttry(g, block, osize, nsize);
   if (l_unlikely(newblock == NULL && nsize > 0)) {
     newblock = tryagain(L, block, osize, nsize);
     if (newblock == NULL)  /* still no memory? */
       return NULL;  /* do not update 'GCdebt' */
   }
-  lua_assert((nsize == 0) == (newblock == NULL));
+  checkNullBlock(newblock, nsize);
   g->GCdebt -= cast(l_mem, nsize) - cast(l_mem, osize);
   return newblock;
 }
@@ -195,12 +198,16 @@ void *luaM_realloc_ (lua_State *L, void *block, size_t osize, size_t nsize) {
 */
 void *luaM_reallocNE_ (lua_State *L, void *block, size_t osize, size_t nsize) {
   void *newblock;
-  lu_byte oldgcstop = G(L)->gcstopem;
-  G(L)->gcstopem = 1;  /* stop emergency collection */
-  newblock = luaM_realloc_(L, block, osize, nsize);
-  G(L)->gcstopem = oldgcstop;  /* restore emergency collection */
+  global_State *g = G(L);
+  checkNullBlock(block, osize);
+  newblock = callfrealloc(g, block, osize, nsize);
+  if (l_unlikely(newblock == NULL && nsize > 0))
+      return NULL;  /* do not update 'GCdebt' */
+  checkNullBlock(newblock, nsize);
+  g->GCdebt -= cast(l_mem, nsize) - cast(l_mem, osize);
   return newblock;
 }
+
 
 
 void *luaM_saferealloc_ (lua_State *L, void *block, size_t osize,

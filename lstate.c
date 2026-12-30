@@ -70,7 +70,7 @@ void luaE_setdebt (global_State *g, l_mem debt) {
 
 CallInfo *luaE_extendCI (lua_State *L, int err) {
   CallInfo *ci;
-  ci = luaM_reallocvector(L, NULL, 0, 1, CallInfo);
+  ci = luaM_reallocvectorNE(L, NULL, 0, 1, CallInfo);
   if (l_unlikely(ci == NULL)) {  /* allocation failed? */
     if (err)
       luaM_error(L);  /* raise the error */
@@ -370,7 +370,6 @@ LUA_API lua_State *lua_newstate (lua_Alloc f, void *ud, unsigned seed) {
   g->panic = NULL;
   g->gcstate = GCSpause;
   g->gckind = KGC_INC;
-  g->gcstopem = 0;
   g->gcemergency = 0;
   g->finobj = g->tobefnz = g->fixedgc = NULL;
   g->firstold1 = g->survival = g->old1 = g->reallyold = NULL;

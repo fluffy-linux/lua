@@ -1618,8 +1618,6 @@ static void sweepstep (lua_State *L, global_State *g,
 static l_mem singlestep (lua_State *L, int fast) {
   global_State *g = G(L);
   l_mem stepresult;
-  lua_assert(!g->gcstopem);  /* collector is not reentrant */
-  g->gcstopem = 1;  /* no emergency collections while collecting */
   switch (g->gcstate) {
     case GCSpause: {
       restartcollection(g);
@@ -1669,7 +1667,6 @@ static l_mem singlestep (lua_State *L, int fast) {
     }
     case GCScallfin: {  /* call finalizers */
       if (g->tobefnz && !g->gcemergency && luaD_checkminstack(L)) {
-        g->gcstopem = 0;  /* ok collections during finalizers */
         GCTM(L);  /* call one finalizer */
         stepresult = CWUFIN;
       }
@@ -1682,7 +1679,6 @@ static l_mem singlestep (lua_State *L, int fast) {
     }
     default: lua_assert(0); return 0;
   }
-  g->gcstopem = 0;
   return stepresult;
 }
 
