@@ -1260,7 +1260,8 @@ static void codenot (FuncState *fs, expdesc *e) {
 
 
 /*
-** Check whether expression 'e' is a short literal string
+** Check whether expression 'e' is a short literal string with an index
+** that fits in RK.
 */
 static int isKstr (FuncState *fs, expdesc *e) {
   return (e->k == VK && !hasjumps(e) && e->u.info <= MAXINDEXRK &&
@@ -1349,45 +1350,52 @@ static void fillidxk (expdesc *t, int idx, expkind k) {
 
 
 /*
-** Create expression 't[k]'. 't' must have its final result already in a
-** register or upvalue. Upvalues can only be indexed by literal strings.
-** Keys can be literal strings in the constant table or arbitrary
-** values in registers.
+** Create expression 't[k]'.  When called, the table 't' must be
+** an upvale, the vararg expression, or a value in a register
+** ('luaK_exp2anyregup'). The 'key' can be a literal string or an
+** integer in the constant table or an arbitrary value in a register
+** ('luaK_exp2val').
 */
-void luaK_indexed (FuncState *fs, expdesc *t, expdesc *k) {
+void luaK_indexed (FuncState *fs, expdesc *t, expdesc *key) {
   int keystr = -1;
-  if (k->k == VKSTR)
-    keystr = str2K(fs, k);
+  if (key->k == VKSTR)
+    keystr = str2K(fs, key);
   lua_assert(!hasjumps(t) &&
              (t->k == VLOCAL || t->k == VVARGVAR ||
               t->k == VNONRELOC || t->k == VUPVAL));
-  if (t->k == VUPVAL && !isKstr(fs, k))  /* upvalue indexed by non 'Kstr'? */
+  if (t->k == VUPVAL && !isKstr(fs, key))  /* upvalue indexed by non 'Kstr'? */
     luaK_exp2anyreg(fs, t);  /* put it in a register */
   if (t->k == VUPVAL) {
+    /* VINDEXUP: upvalue indexed by a literal short string */
     lu_byte temp = cast_byte(t->u.info);  /* upvalue index */
     t->u.ind.t = temp;  /* (avoid a direct assignment; values overlap) */
-    lua_assert(isKstr(fs, k));
-    fillidxk(t, k->u.info, VINDEXUP);  /* literal short string */
+    lua_assert(isKstr(fs, key));
+    fillidxk(t, key->u.info, VINDEXUP);  /* literal short string */
   }
   else if (t->k == VVARGVAR) {  /* indexing the vararg parameter? */
-    int kreg = luaK_exp2anyreg(fs, k);  /* put key in some register */
+    /* VVARGIND: vararg indexed by key in a register */
+    int kreg = luaK_exp2anyreg(fs, key);  /* put key in some register */
     lu_byte vreg = cast_byte(t->u.var.ridx);  /* register with vararg param. */
     lua_assert(vreg == fs->f->numparams);
     t->u.ind.t = vreg;  /* (avoid a direct assignment; values may overlap?) */
-    fillidxk(t, kreg, VVARGIND);  /* 't' represents 'vararg[k]' */
+    fillidxk(t, kreg, VVARGIND);  /* 't' represents 'vararg[key]' */
   }
   else {
-    /* register index of the table */
+    /* table is in a register: get register's index */
     lu_byte temp = cast_byte((t->k == VLOCAL) ? t->u.var.ridx: t->u.info);
     t->u.ind.t = temp;  /* (avoid a direct assignment; values may overlap?) */
-    if (isKstr(fs, k))
-      fillidxk(t, k->u.info, VINDEXSTR);  /* literal short string */
-    else if (isCint(k))  /* int. constant in proper range? */
-      fillidxk(t, cast_int(k->u.ival), VINDEXI);
-    else
-      fillidxk(t, luaK_exp2anyreg(fs, k), VINDEXED);  /* register */
+    if (isKstr(fs, key)) {
+      /* VINDEXSTR: register indexed by a literal short string */
+      fillidxk(t, key->u.info, VINDEXSTR);  /* literal short string */
+    }
+    else if (isCint(key)) {  /* int. constant in proper range? */
+      /* VINDEXI: register indexed by a small integer */
+      fillidxk(t, cast_int(key->u.ival), VINDEXI);
+    }
+    else  /* VINDEXED: register indexed by a register */
+      fillidxk(t, luaK_exp2anyreg(fs, key), VINDEXED);  /* register */
   }
-  t->u.ind.keystr = keystr;  /* string index in 'k' */
+  t->u.ind.keystr = keystr;  /* string index in 'key' */
   t->u.ind.ro = 0;  /* by default, not read-only */
 }
 
