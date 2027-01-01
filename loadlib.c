@@ -11,9 +11,11 @@
 #define loadlib_c
 #define LUA_LIB
 
+#define _GNU_SOURCE		/* GLOB_PATHS */
 #include "lprefix.h"
 
 
+#include <glob.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -487,7 +489,16 @@ static const char *searchpath (lua_State *L, const char *name,
   pathname = luaL_buffaddr(&buff);  /* writable list of file names */
   endpathname = pathname + luaL_bufflen(&buff) - 1;
   while ((filename = getnextfilename(&pathname, endpathname)) != NULL) {
-    if (readable(filename))  /* does file exist and is readable? */
+    /* a component "*" stands for every package, as in execvp's PATH */
+    glob_t g;
+    if (strchr(filename, '*') != NULL) {
+      if (glob(filename, GLOB_PATHS, NULL, &g) == 0) {
+        lua_pushstring(L, g.gl_pathv[0]);
+        globfree(&g);
+        return lua_tostring(L, -1);
+      }
+    }
+    else if (readable(filename))  /* does file exist and is readable? */
       return lua_pushstring(L, filename);  /* save and return name */
   }
   luaL_pushresult(&buff);  /* push path to create error message */
