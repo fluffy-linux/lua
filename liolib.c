@@ -56,7 +56,17 @@ static int l_checkmode (const char *mode) {
 
 #if defined(LUA_USE_POSIX)	/* { */
 
-#define l_popen(L,c,m)		(fflush(NULL), popen(c,m))
+#include <dlfcn.h>
+#include "lshell.h"
+
+static FILE *l_popen (lua_State *L, const char *cmd, const char *mode) {
+  FILE *(*f) (const char *, const char *);
+  *(void **)&f = luai_shellfunction("lua_shell_popen");
+  if (f == NULL)
+    luaL_error(L, "cannot run commands: %s", dlerror());
+  fflush(NULL);
+  return f(cmd, mode);
+}
 #define l_pclose(L,file)	(pclose(file))
 
 #elif defined(LUA_USE_WINDOWS)	/* }{ */

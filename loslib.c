@@ -132,9 +132,20 @@
 #if !defined(l_system)
 #if defined(LUA_USE_IOS)
 /* Despite claiming to be ISO C, iOS does not implement 'system'. */
-#define l_system(cmd) ((cmd) == NULL ? 0 : -1)
+#define l_system(L,cmd) ((cmd) == NULL ? 0 : -1)
 #else
-#define l_system(cmd)	system(cmd)  /* default definition */
+#include <dlfcn.h>
+#include "lshell.h"
+
+static int l_system (lua_State *L, const char *cmd) {
+  int (*f) (const char *);
+  *(void **)&f = luai_shellfunction("lua_shell_system");
+  if (f != NULL)
+    return f(cmd);
+  if (cmd == NULL)
+    return 0;  /* no shell */
+  return luaL_error(L, "cannot run commands: %s", dlerror());
+}
 #endif
 #endif
 
@@ -143,7 +154,7 @@ static int os_execute (lua_State *L) {
   const char *cmd = luaL_optstring(L, 1, NULL);
   int stat;
   errno = 0;
-  stat = l_system(cmd);
+  stat = l_system(L, cmd);
   if (cmd != NULL)
     return luaL_execresult(L, stat);
   else {
