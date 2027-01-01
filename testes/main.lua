@@ -525,8 +525,10 @@ do
   -- function to run a script in background, returning its output file
   -- descriptor and its pid
   local function runback (luaprg)
-    -- shell script to run 'luaprg' in background and echo its pid
-    local shellprg = string.format('%s -e "%s" & echo $!', progname, luaprg)
+    -- shell script to run 'luaprg' in background, where first its pid is
+    -- echoed (by a child, as its PPID)
+    local shellprg = string.format(
+      [[{ sh -c 'echo $PPID'; exec %s -e "%s"; } &]], progname, luaprg)
     local f = io.popen(shellprg, "r")   -- run shell script
     local pid = f:read()   -- get pid for Lua script
     print("(if test fails now, it may leave a Lua script running in \z
