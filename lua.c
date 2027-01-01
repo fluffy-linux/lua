@@ -440,12 +440,47 @@ static int handle_luainit (lua_State *L) {
 
 #if defined(LUA_USE_READLINE)	/* { */
 
-#include <readline/readline.h>
-#include <readline/history.h>
-#define lua_initreadline(L)	((void)L, rl_readline_name="lua")
-#define lua_readline(L,b,p)	((void)L, ((b)=readline(p)) != NULL)
-#define lua_saveline(L,line)	((void)L, add_history(line))
-#define lua_freeline(L,b)	((void)L, free(b))
+#include <dlfcn.h>
+
+/* https://uapi-group.org/specifications/specs/elf_dlopen_metadata/ */
+#define READLINE_NOTE "[{\"feature\":\"readline\"," \
+  "\"description\":\"Edit lines at the prompt, and call them back\"," \
+  "\"priority\":\"suggested\",\"soname\":[\"" LUA_READLINELIB "\"]}]"
+static const struct {
+  unsigned int namesz, descsz, type;
+  char vendor[4];
+  char json[sizeof(READLINE_NOTE)];
+} readline_note __attribute__((used, aligned(4), section(".note.dlopen"))) = {
+  4, sizeof(READLINE_NOTE), 0x407c0c0a, "FDO", READLINE_NOTE
+};
+
+static char *(*l_readline) (const char *prompt) = NULL;
+static void (*l_addhist) (const char *line) = NULL;
+
+/* As Lua 5.5 does: without the library, lines are read as they come. */
+static void lua_initreadline (lua_State *L) {
+  void *lib = dlopen(LUA_READLINELIB, RTLD_NOW | RTLD_LOCAL);
+  (void)L;
+  if (lib != NULL) {
+    const char **name = (const char **)dlsym(lib, "rl_readline_name");
+    if (name != NULL)
+      *name = "lua";
+    *(void **)&l_readline = dlsym(lib, "readline");
+    *(void **)&l_addhist = dlsym(lib, "add_history");
+  }
+}
+
+static int l_readprompt (char **b, const char *prompt) {
+  if (l_readline != NULL)
+    return (*b = l_readline(prompt)) != NULL;
+  fputs(prompt, stdout);
+  fflush(stdout);
+  return fgets(*b, LUA_MAXINPUT, stdin) != NULL;
+}
+
+#define lua_readline(L,b,p)	((void)L, l_readprompt(&(b), p))
+#define lua_saveline(L,line)	{ (void)L; if (l_addhist != NULL) l_addhist(line); }
+#define lua_freeline(L,b)	{ (void)L; if (l_readline != NULL) free(b); }
 
 #else				/* }{ */
 
